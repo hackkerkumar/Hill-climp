@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desi Hill Climb</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser-arcade-physics.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/matter-js@0.19.0/build/matter.min.js"></script>
+    <style>
+        body { margin: 0; background: #222; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; font-family: sans-serif; }
+        canvas { border: 4px solid #FF9933; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        #ui { position: absolute; top: 20px; left: 20px; color: white; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+<div id="ui">
+    <h2 style="margin:0; color: #FF9933;">Desi Hill Racer</h2>
+    <div>Chai (Fuel): <span id="fuel">100</span>%</div>
+    <div>Coins: <span id="coins">0</span></div>
+</div>
+
+<script>
+const config = {
+    type: Phaser.AUTO,
+    width: 800,
+    height: 600,
+    physics: {
+        default: 'matter',
+        matter: { debug: false, gravity: { y: 1 } }
+    },
+    scene: { preload: preload, create: create, update: update }
+};
+
+const game = new Phaser.Game(config);
+let car, backWheel, frontWheel, cursors;
+let terrainPoints = [];
+let fuel = 100;
+let coins = 0;
+let lastX = 0;
+
+function preload() {
+    // Creating shapes programmatically since we are in one HTML file
+}
+
+function create() {
+    const self = this;
+    cursors = this.input.keyboard.createCursorKeys();
+
+    // 1. Create the "Desi" Car Body
+    car = this.matter.add.rectangle(200, 300, 100, 40, { 
+        chamfer: { radius: 10 },
+        friction: 0.5,
+        restitution: 0.1,
+        label: 'car'
+    });
+    
+    // 2. Add Wheels
+    const wheelOptions = { friction: 1, restitution: 0.2, label: 'wheel' };
+    backWheel = this.matter.add.circle(160, 340, 20, wheelOptions);
+    frontWheel = this.matter.add.circle(240, 340, 20, wheelOptions);
+
+    // 3. Indian-style Suspension (Springs)
+    this.matter.add.constraint(car, backWheel, 45, 0.2, { pointA: { x: -40, y: 20 } });
+    this.matter.add.constraint(car, frontWheel, 45, 0.2, { pointA: { x: 40, y: 20 } });
+
+    // 4. Generate Initial Terrain
+    generateTerrain(this, 0);
+
+    // Camera following
+    this.cameras.main.startFollow(car);
+    this.cameras.main.setLerp(0.1, 0.1);
+    this.cameras.main.setBackgroundColor('#87CEEB'); // Sky Blue
+}
+
+function generateTerrain(scene, startX) {
+    let x = startX;
+    let y = 500;
+    const step = 40;
+    
+    for (let i = 0; i < 50; i++) {
+        let nextX = x + step;
+        let nextY = y + Math.sin(x * 0.01) * 30 + (Math.random() * 20);
+        
+        // Ground segment
+        const segment = scene.matter.add.rectangle((x + nextX) / 2, (y + nextY) / 2 + 10, step + 2, 20, {
+            isStatic: true,
+            angle: Math.atan2(nextY - y, nextX - x),
+            friction: 1
+        });
+        
+        // Add some "Indian Saffron/Green" coloring to ground via graphics
+        let graphics = scene.add.graphics();
+        graphics.lineStyle(4, 0x138808); // India Green
+        graphics.lineBetween(x, y, nextX, nextY);
+        
+        x = nextX;
+        y = nextY;
+        lastX = x;
+    }
+}
+
+function update() {
+    const speed = 0.05;
+
+    // Driving Logic
+    if (cursors.right.isDown && fuel > 0) {
+        this.matter.body.setAngularVelocity(backWheel, speed);
+        this.matter.body.setAngularVelocity(frontWheel, speed);
+        fuel -= 0.05;
+    } else if (cursors.left.isDown && fuel > 0) {
+        this.matter.body.setAngularVelocity(backWheel, -speed);
+        this.matter.body.setAngularVelocity(frontWheel, -speed);
+        fuel -= 0.02;
+    }
+
+    // Update UI
+    document.getElementById('fuel').innerText = Math.max(0, Math.floor(fuel));
+    
+    // Procedural terrain generation
+    if (car.position.x > lastX - 1000) {
+        generateTerrain(this, lastX);
+    }
+
+    // Death check (if car is upside down)
+    if (Math.abs(car.angle) > 120) {
+        // Simple tilt check for "neck break"
+    }
+}
+</script>
+
+<div style="position:absolute; bottom:20px; color: white; width: 100%; text-align: center;">
+    Use <b>RIGHT ARROW</b> to accelerate, <b>LEFT ARROW</b> to brake.
+</div>
+
+</body>
+</html>
